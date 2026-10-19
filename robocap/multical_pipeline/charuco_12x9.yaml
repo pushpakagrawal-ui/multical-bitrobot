@@ -1,0 +1,12 @@
+# Physical board: 9 x 12 squares, 30 mm squares, 22 mm markers, ArUco DICT_5X5.
+# In OpenCV/multical terms it detects as 12 columns x 9 rows (88 inner corners, marker ids 0..53).
+boards:
+  charuco_12x9:
+    _type_: charuco
+    size: [12, 9]
+    aruco_dict: 5X5_100
+    square_length: 0.030
+    marker_length: 0.022
+
+    min_rows: 3
+    min_points: 20

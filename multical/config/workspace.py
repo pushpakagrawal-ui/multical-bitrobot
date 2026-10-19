@@ -20,7 +20,7 @@ def initialise_with_images(ws : Workspace, boards, camera_images,
   camera_opts : CameraOpts = CameraOpts(), runtime : RuntimeOpts = RuntimeOpts()):
 
 
-    ws.add_camera_images(camera_images, j=runtime.num_threads)
+    ws.add_camera_images(camera_images, j=runtime.num_threads, low_memory=runtime.low_memory)
     ws.detect_boards(boards, load_cache=not runtime.no_cache, j=runtime.num_threads)
 
     calib = map_none(load_calibration, camera_opts.calibration)

@@ -141,3 +141,11 @@ cython_debug/
 # IDE settings
 .vscode
 .idea
+# data (videos, imu dbs, extracted images, run outputs)
+data-example/
+session8_segment1/
+*.mp4
+*.db
+*.rrd
+*.pkl
+.pixi/

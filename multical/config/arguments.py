@@ -45,6 +45,7 @@ class RuntimeOpts:
   num_threads: int = cpu_count() - 1  # Number of cpu threads to use
   log_level: str = choice('INFO', 'DEBUG', 'WARN', default='INFO') # Minimum log level
   no_cache: bool = False # Don't attempt to load detections from cache
+  low_memory: bool = False # Don't hold all images in memory, load each image during detection (no image view in --vis)
   seed : int = 0 # Seed for repeatable runs
   exclude_bad_poses : bool = True # Exclude poses which has error greater than pose_error_limit
   pose_error_limit: float = 1.0

@@ -30,7 +30,9 @@ from .display import color_sets
 import pickle
 import json
 
-def detect_boards_cached(boards, images, detections_file, cache_key, load_cache=True, j=cpu_count()):
+def detect_boards_cached(boards, images, detections_file, cache_key, load_cache=True, j=cpu_count(),
+  filenames=None, image_path=None):
+  """ Detect in loaded images, or if images is None load each of filenames during detection """
   assert isinstance(boards, list)
 
   detected_points = (try_load_detections(
@@ -38,7 +40,10 @@ def detect_boards_cached(boards, images, detections_file, cache_key, load_cache=
 
   if detected_points is None:
     info("Detecting boards..")
-    detected_points = image.detect.detect_images(boards, images, j=j)
+    if images is not None:
+      detected_points = image.detect.detect_images(boards, images, j=j)
+    else:
+      detected_points = image.detect.detect_image_files(boards, filenames, prefix=image_path, j=j)
 
     info(f"Writing detection cache to {detections_file}")
     write_detections(detections_file, detected_points, cache_key)
@@ -102,7 +107,7 @@ class Workspace:
 
         self.log_handler = MemoryHandler()
 
-    def add_camera_images(self, camera_images, j=cpu_count()):
+    def add_camera_images(self, camera_images, j=cpu_count(), low_memory=False):
         check_camera_images(camera_images)
         self.names = self.names._extend(
             camera=camera_images.cameras, image=camera_images.image_names)
@@ -113,6 +118,12 @@ class Workspace:
         if 'images' in camera_images:
           self.images = camera_images.images
           self.image_size = map_list(common_image_size, self.images)
+        elif low_memory:
+          # images are loaded one at a time during detection instead
+          self.images = None
+          self.image_size = image.detect.image_sizes(self.filenames, prefix=self.image_path)
+          info(f"Low memory mode, not loading {self.sizes.image * self.sizes.camera} images")
+          info({k: image_size for k, image_size in zip(self.names.camera, self.image_size)})
         else:
           self._load_images(j=j)
 
@@ -137,7 +148,7 @@ class Workspace:
 
     def detect_boards(self, boards, load_cache=True, j=cpu_count()):
         assert self.boards is None, "detect_boards: boards already set"
-        assert self.images is not None, "detect_boards: no images loaded, first use add_camera_images"
+        assert self.filenames is not None, "detect_boards: no images added, first use add_camera_images"
 
         board_names, self.boards = split_dict(boards)
         self.names = self.names._extend(board=board_names)
@@ -145,7 +156,8 @@ class Workspace:
         cache_key = self.fields("filenames", "boards", "image_sizes")
 
         self.detected_points = detect_boards_cached(self.boards, self.images, 
-          self.detections_file, cache_key, load_cache, j=j)
+          self.detections_file, cache_key, load_cache, j=j,
+          filenames=self.filenames, image_path=self.image_path)
 
         self.point_table = tables.make_point_table(self.detected_points, self.boards)
         info("Detected point counts:")
@@ -183,6 +195,7 @@ class Workspace:
                 self.boards,
                 self.detected_points,
                 self.image_size,
+                intrinsic_error_limit=intrinsic_error_limit,
                 model=camera_model,
                 fix_aspect=fix_aspect,
                 has_skew=has_skew,

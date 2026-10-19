@@ -27,7 +27,7 @@ class Intrinsic:
 
 
 def setup_paths(paths):
-  output_path = paths.image_path or paths.output_path 
+  output_path = paths.output_path or paths.image_path 
   temp_folder = pathlib.Path(output_path).joinpath("." + paths.name)
   temp_folder.mkdir(exist_ok=True, parents=True)
 

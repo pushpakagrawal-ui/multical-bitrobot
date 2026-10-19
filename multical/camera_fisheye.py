@@ -1,5 +1,6 @@
 from functools import partial, reduce
 import operator
+import re
 from cached_property import cached_property
 import numpy as np
 from structs.numpy import shape
@@ -17,6 +18,7 @@ from .optimization.parameters import Parameters
 
 from multiprocessing.pool import ThreadPool
 from multical.threading import cpu_count
+from .io.logging import info
 
 import cv2
 from tqdm import tqdm
@@ -68,8 +70,14 @@ class CameraFisheye(Parameters):
     return cv2.fisheye.CALIB_RECOMPUTE_EXTRINSIC + cv2.fisheye.CALIB_FIX_SKEW
 
   @staticmethod
-  def calibrate(boards, detections, image_size, max_iter=10, eps=1e-3,
-                model='standard', fix_aspect=False, has_skew=False, flags=0, max_images=None):
+  def calibrate(boards, detections, image_size, intrinsic_error_limit=0.5, max_iter=30, eps=1e-6,
+                model='standard', fix_aspect=False, has_skew=False, flags=0, max_images=None,
+                min_views=15):
+    '''
+    iteratively selects best images to calculate intrinsic parameters.
+    cv2.fisheye.calibrate fails outright on a single degenerate view, so views which
+    fail extrinsic initialisation or are reported ill-conditioned are removed first.
+    '''
     points = camera.calibration_points(boards, detections)
     if max_images is not None:
       points = camera.top_detection_coverage(points, max_images, image_size)
@@ -78,17 +86,38 @@ class CameraFisheye(Parameters):
     criteria = (cv2.TERM_CRITERIA_EPS +
                 cv2.TERM_CRITERIA_MAX_ITER, max_iter, eps)
     flags = CameraFisheye.flags() | flags
-    # object points + image points have to get reshaped (adding a dimension)
-    objpoints = []
-    for obp in points.object_points:
-        obp = obp[np.newaxis]
-        objpoints.append(obp)
-    corners = []
-    for cor in points.corners:
-        cor = cor[np.newaxis]
-        corners.append(cor)
-    err, K, dist, _, _ = cv2.fisheye.calibrate(objpoints,
-            corners, image_size, None, None, criteria=criteria, flags=flags)
+
+    # fisheye functions need (1, N, 3) and (1, N, 2) float64 arrays per view
+    objpoints = [np.asarray(p, dtype=np.float64).reshape(1, -1, 3) for p in points.object_points]
+    corners = [np.asarray(c, dtype=np.float64).reshape(1, -1, 2) for c in points.corners]
+
+    views = [i for i in range(len(objpoints))
+      if _fisheye_view_ok(objpoints[i], corners[i], image_size, criteria, flags)]
+    if len(views) < len(objpoints):
+      info(f"fisheye: removed {len(objpoints) - len(views)} degenerate views")
+
+    while True:
+      try:
+        err, K, dist, rvecs, tvecs = cv2.fisheye.calibrate(
+          [objpoints[i] for i in views], [corners[i] for i in views], image_size, None, None,
+          criteria=criteria, flags=flags | cv2.fisheye.CALIB_CHECK_COND)
+      except cv2.error as e:
+        bad = _ill_conditioned_view(e)
+        if bad is None or len(views) <= 3:
+          raise
+        del views[bad]
+        continue
+
+      if err < intrinsic_error_limit or len(views) < min_views:
+        break
+
+      view_errors = [_fisheye_view_rms(objpoints[i], corners[i], r, t, K, dist)
+        for i, r, t in zip(views, rvecs, tvecs)]
+      threshold = np.quantile(view_errors, 0.95)
+      views = [i for i, e in zip(views, view_errors) if e < threshold]
+
+    if err >= intrinsic_error_limit:
+      info(f"fisheye: RMS {err:.2f} above intrinsic_error_limit with only {len(views)} views")
 
     return CameraFisheye(intrinsic=K, dist=dist, image_size=image_size,
                   model=model, fix_aspect=fix_aspect, has_skew=has_skew), err
@@ -112,9 +141,11 @@ class CameraFisheye(Parameters):
 
   def project(self, points):
 
+    # cv2.fisheye.projectPoints silently returns zeros for UMat input (unlike cv2.projectPoints)
     projected, _ = cv2.fisheye.projectPoints(
-        cv2.UMat(points.reshape(-1, 1, 3)), np.zeros(3), np.zeros(3), self.intrinsic, self.dist)
-    return projected.get().reshape(*points.shape[:-1], 2)
+        np.ascontiguousarray(points, dtype=np.float64).reshape(-1, 1, 3),
+        np.zeros(3), np.zeros(3), self.intrinsic, self.dist)
+    return projected.reshape(*points.shape[:-1], 2)
 
   @cached_property
   def focal_length(self):
@@ -168,6 +199,27 @@ class CameraFisheye(Parameters):
     d = self.__getstate__()
     d.update(k)
     return CameraFisheye(**d)
+
+
+def _fisheye_view_ok(objpoints, corners, image_size, criteria, flags):
+  """ Check a single view survives fisheye extrinsic initialisation """
+  try:
+    cv2.fisheye.calibrate([objpoints], [corners], image_size, None, None,
+      criteria=criteria, flags=flags)
+    return True
+  except cv2.error:
+    return False
+
+
+def _ill_conditioned_view(error):
+  """ Index of the view reported by CALIB_CHECK_COND, None if not that error """
+  match = re.search(r"Ill-conditioned matrix for input array (\d+)", str(error))
+  return int(match.group(1)) if match else None
+
+
+def _fisheye_view_rms(objpoints, corners, rvec, tvec, K, dist):
+  projected, _ = cv2.fisheye.projectPoints(objpoints, rvec, tvec, K, dist)
+  return np.sqrt(np.mean(np.sum((projected - corners) ** 2, axis=-1)))
 
 
 def calibrate_cameras_fisheye(boards, points, image_sizes, **kwargs):

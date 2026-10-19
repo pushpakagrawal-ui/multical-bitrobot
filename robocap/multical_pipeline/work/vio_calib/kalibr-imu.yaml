@@ -1,0 +1,30 @@
+# Robocap 932a340670094523: multical cameras + gyro-aligned rotation + factory IMU translation/noise.
+# Camera timestamps on the IMU clock: t = video_pts + 59.52905 s. Reference IMU: imu_right (/imu_right_1).
+imu0:
+  T_i_b:
+  - [1.0, 0.0, 0.0, 0.0]
+  - [0.0, 1.0, 0.0, 0.0]
+  - [0.0, 0.0, 1.0, 0.0]
+  - [0.0, 0.0, 0.0, 1.0]
+  accelerometer_noise_density: 0.006815967123397
+  accelerometer_random_walk: 0.0002371729981408
+  gyroscope_noise_density: 0.0004760193555047
+  gyroscope_random_walk: 1.915254483179e-05
+  model: calibrated
+  rostopic: /imu_right_1
+  time_offset: 0.0
+  update_rate: 200.0
+imu1:
+  T_i_b:
+  - [0.9811775396670936, -0.013835805485917807, -0.19261154207207995, -0.016746749445830506]
+  - [-0.013354497358738456, -0.9999036155878195, 0.003796963879389961, 0.005604367900686341]
+  - [-0.19264551137549052, -0.0011532653475205571, -0.9812677396745059, -0.15082836273247882]
+  - [0.0, 0.0, 0.0, 1.0]
+  accelerometer_noise_density: 0.005549825799701
+  accelerometer_random_walk: 0.0001800589781324
+  gyroscope_noise_density: 0.0004269043524268
+  gyroscope_random_walk: 1.475719762198e-05
+  model: calibrated
+  rostopic: /imu_left_2
+  time_offset: 0.0
+  update_rate: 200.0

@@ -1,0 +1,36 @@
+{
+  "camera_order": [
+    "left_front",
+    "right_front",
+    "left_eye",
+    "right_eye",
+    "left",
+    "right"
+  ],
+  "time_offset_video_to_imu_s": 59.52904608666606,
+  "imu_right_gyro_lsb_per_dps": 65.54535856376239,
+  "imu_left_gyro_lsb_per_dps": 65.59065861942435,
+  "gyro_bias_rad_s": {
+    "imu_right": [
+      -0.03244767031070008,
+      0.0015816359472244103,
+      0.007903668585419465
+    ],
+    "imu_left": [
+      0.04988200333858294,
+      -0.005516208621970761,
+      0.009092999457476087
+    ]
+  },
+  "accel_lsb_per_g": 8192.0,
+  "imu_position_in_left_eye_m": [
+    0.12268443340237252,
+    0.06957347943370737,
+    -0.0457759408523651
+  ],
+  "sources": {
+    "cameras": "/home/pushpak/monda-hand-pose/calibration/multical_pipeline/work/calib_fisheye",
+    "rotation": "/home/pushpak/monda-hand-pose/calibration/multical_pipeline/work/imu_align.json",
+    "translation_and_noise": "/home/pushpak/Downloads/robocap_calibration_results/932a340670094523"
+  }
+}
